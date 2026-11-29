@@ -1,8 +1,6 @@
 //! A proc-macro for [`semver::Version`]
 //!
 //! This crate contains macros to parse [`semver::Version`]s at compile-time.
-//! Currently only versions without pre-release and build metadata identifier
-//! are supported.
 //!
 //! # Example
 //!
@@ -15,6 +13,24 @@
 //!
 //! // parse from environment variable
 //! const FROM_ENV: Version = env_version!("CARGO_PKG_VERSION");
+//! ```
+//!
+//! Note that pre-release and build metadata are checked at build time but still
+//! re-parsed at runtime when provided, they therefore cannot be stored as const
+//!
+//! ```compile_fail
+//! use semver::Version;
+//! use semver_macro::version;
+//! // fail due to const usage
+//! const FROM_LITERAL: Version = version!("0.1.0-alpha");
+//! ```
+//! ```
+//! use semver_macro::version;
+//! let from_literal = version!("0.1.0-alpha");
+//! ```
+//! ```compile_fail
+//! use semver_macro::version;
+//! let from_literal = version!("0.1.0-invalid_pre_release");
 //! ```
 
 use proc_macro::TokenStream;
@@ -34,6 +50,7 @@ use syn::{parse_macro_input, LitStr};
 /// use semver_macro::version;
 ///
 /// const MY_VERSION: Version = version!("0.1.0");
+/// let my_pre_version: Version = version!("0.1.0-alpha");
 /// ```
 #[proc_macro_error]
 #[proc_macro]
@@ -69,9 +86,6 @@ pub fn env_version(input: proc_macro::TokenStream) -> TokenStream {
 fn parse_and_emit(input: &str, span: Span) -> TokenStream {
     let version: Version = input.parse().unwrap_or_else(|e| abort!(span, "{}", e));
 
-    if !version.pre.is_empty() {
-        abort!(span, "Version can't have a pre-release identifier.");
-    }
     if !version.build.is_empty() {
         abort!(span, "Version can't have a build metadata identifier.");
     }
@@ -83,6 +97,13 @@ fn emit(version: &Version, span: Span) -> TokenStream {
     let major = version.major;
     let minor = version.minor;
     let patch = version.patch;
+    let pre = &version.pre;
+    let pre_quoted = if pre.is_empty() {
+        quote_spanned!(span => ::semver::Prerelease::EMPTY)
+    } else {
+        let pre_str = pre.as_str();
+        quote_spanned!(span => ::semver::Prerelease::new(#pre_str).expect("the parsed pre-release is not valid anymore"))
+    };
 
     quote_spanned! {
         span =>
@@ -90,7 +111,7 @@ fn emit(version: &Version, span: Span) -> TokenStream {
             major: #major,
             minor: #minor,
             patch: #patch,
-            pre: ::semver::Prerelease::EMPTY,
+            pre: #pre_quoted,
             build: ::semver::BuildMetadata::EMPTY,
         }
     }

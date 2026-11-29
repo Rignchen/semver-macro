@@ -8,6 +8,12 @@ fn it_parses_from_string_literals() {
 }
 
 #[test]
+fn it_parses_from_string_literals_with_pre_release() {
+    let v: Version = version!("1.2.3-alpha");
+    assert_eq!(v, "1.2.3-alpha".parse().unwrap());
+}
+
+#[test]
 fn it_parses_from_env_var() {
     const V: Version = env_version!("CARGO_PKG_VERSION");
     assert_eq!(V, std::env!("CARGO_PKG_VERSION").parse().unwrap());
