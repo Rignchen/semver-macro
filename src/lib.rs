@@ -7,14 +7,18 @@
 //! # Example
 //!
 //! ```
-//! use semver::Version;
-//! use semver_macro::{version, env_version};
+//! use semver::{Version, VersionReq};
+//! use semver_macro::{version, env_version, version_req};
 //!
 //! // parse from string literal
 //! const FROM_LITERAL: Version = version!("0.1.0");
 //!
 //! // parse from environment variable
 //! const FROM_ENV: Version = env_version!("CARGO_PKG_VERSION");
+//!
+//! // test with VersionReq
+//! let REQ: VersionReq = version_req!(">0.0.5, <1.0.0");
+//! assert!(REQ.matches(&FROM_LITERAL));
 //! ```
 
 use proc_macro::TokenStream;
@@ -63,4 +67,24 @@ pub fn env_version(input: proc_macro::TokenStream) -> TokenStream {
     let input = std::env::var(input.value()).unwrap_or_else(|e| abort!(span, "{}", e));
 
     helper::version::parse_and_emit(&input, span)
+}
+
+/// Macro that parses a [`semver::VersionReq`] from string at build time
+///
+/// # Example
+///
+/// ```
+/// use semver::{Version, VersionReq};
+/// use semver_macro::version_req;
+///
+/// let MY_VERSION_REQ: VersionReq = version_req!("^1.0.0");
+/// assert!(MY_VERSION_REQ.matches(&Version::new(1,1,0)));
+/// ```
+#[proc_macro_error]
+#[proc_macro]
+pub fn version_req(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let input = parse_macro_input!(input as LitStr);
+    let span = input.span();
+
+    helper::version_req::parse_and_emit(&input.value(), span)
 }
