@@ -45,7 +45,7 @@ use semver::Version;
 use syn::{parse_macro_input, LitStr};
 
 /// Macro that parses a [`semver::Version`] from string and outputs it as a
-/// constant expression.
+/// constant expression when possible (no pre-release or build-metadata)
 ///
 /// # Example
 ///
@@ -67,7 +67,8 @@ pub fn version(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 
 /// Macro that parses a [`semver::Version`] from an environment variable and
-/// outputs it as a constant expression.
+/// outputs it as a constant expression when possible (no pre-release or
+/// build-metadata)
 ///
 /// # Example
 ///
