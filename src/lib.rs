@@ -32,6 +32,10 @@
 //! use semver_macro::version;
 //! let from_literal = version!("0.1.0-invalid_pre_release");
 //! ```
+//! ```compile_fail
+//! use semver_macro::version;
+//! let from_literal = version!("0.1.0-alpha+invalid_build_metadata");
+//! ```
 
 use proc_macro::TokenStream;
 use proc_macro2::Span;
@@ -51,6 +55,7 @@ use syn::{parse_macro_input, LitStr};
 ///
 /// const MY_VERSION: Version = version!("0.1.0");
 /// let my_pre_version: Version = version!("0.1.0-alpha");
+/// let my_pre_version_with_build_meta: Version = version!("0.1.0-alpha+test");
 /// ```
 #[proc_macro_error]
 #[proc_macro]
@@ -85,11 +90,6 @@ pub fn env_version(input: proc_macro::TokenStream) -> TokenStream {
 
 fn parse_and_emit(input: &str, span: Span) -> TokenStream {
     let version: Version = input.parse().unwrap_or_else(|e| abort!(span, "{}", e));
-
-    if !version.build.is_empty() {
-        abort!(span, "Version can't have a build metadata identifier.");
-    }
-
     emit(&version, span)
 }
 
@@ -104,6 +104,13 @@ fn emit(version: &Version, span: Span) -> TokenStream {
         let pre_str = pre.as_str();
         quote_spanned!(span => ::semver::Prerelease::new(#pre_str).expect("the parsed pre-release is not valid anymore"))
     };
+    let build = &version.build;
+    let build_quoted = if build.is_empty() {
+        quote_spanned!(span => ::semver::BuildMetadata::EMPTY)
+    } else {
+        let build_str = build.as_str();
+        quote_spanned!(span => ::semver::BuildMetadata::new(#build_str).expect("the parsed build-metadata is not valid anymore"))
+    };
 
     quote_spanned! {
         span =>
@@ -112,7 +119,7 @@ fn emit(version: &Version, span: Span) -> TokenStream {
             minor: #minor,
             patch: #patch,
             pre: #pre_quoted,
-            build: ::semver::BuildMetadata::EMPTY,
+            build: #build_quoted,
         }
     }
     .into()
